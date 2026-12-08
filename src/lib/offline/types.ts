@@ -21,6 +21,7 @@ export const offlineMutationTypes = [
   "milestone.create",
   "milestone.update",
   "milestone.toggle",
+  "milestone.uncheckAll",
   "milestone.delete",
   "application.create",
   "application.update",

@@ -19,6 +19,7 @@ import {
   deleteGoalAction,
   deleteMilestoneAction,
   toggleMilestoneAction,
+  uncheckAllMilestonesAction,
   updateGoalAction,
   updateGoalProgressAction,
   updateMilestoneAction,
@@ -146,6 +147,8 @@ async function executeMutation(
       return updateMilestoneAction(formData);
     case "milestone.toggle":
       return toggleMilestoneAction(formData);
+    case "milestone.uncheckAll":
+      return uncheckAllMilestonesAction(formData);
     case "milestone.delete":
       return deleteMilestoneAction(formData);
     case "application.create":

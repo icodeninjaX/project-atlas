@@ -3,6 +3,7 @@ import {
   createGoalAction,
   deleteGoalAction,
   deleteMilestoneAction,
+  uncheckAllMilestonesAction,
   updateGoalAction,
   updateGoalProgressAction,
   updateMilestoneAction,
@@ -26,6 +27,28 @@ beforeEach(() => {
 });
 
 describe("goal actions", () => {
+  it("reopens only completed milestones for the current user's selected goal", async () => {
+    const query = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      not: vi.fn().mockResolvedValue({ error: null }),
+    };
+    const from = vi.fn().mockReturnValue(query);
+    mocks.createClient.mockResolvedValue({
+      auth: { getUser: async () => ({ data: { user: { id: "owner" } } }) },
+      from,
+    });
+    const form = new FormData();
+    const goalId = "2d334d84-4e32-46fa-bbdb-05ce7dc0dfbb";
+    form.set("goalId", goalId);
+    expect((await uncheckAllMilestonesAction(form)).success).toBe(true);
+    expect(from).toHaveBeenCalledWith("goal_milestones");
+    expect(query.update).toHaveBeenCalledWith({ completed_at: null });
+    expect(query.eq).toHaveBeenCalledWith("goal_id", goalId);
+    expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
+    expect(query.not).toHaveBeenCalledWith("completed_at", "is", null);
+  });
+
   it("reports a database error instead of claiming an edit succeeded", async () => {
     const finalOwnerFilter = vi.fn().mockResolvedValue({
       error: { message: "database unavailable" },

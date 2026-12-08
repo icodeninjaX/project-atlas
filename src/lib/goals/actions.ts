@@ -275,6 +275,32 @@ export async function toggleMilestoneAction(
   return { success: true, message: "Milestone updated." };
 }
 
+export async function uncheckAllMilestonesAction(
+  formData: FormData,
+): Promise<GoalActionState> {
+  const id = String(formData.get("goalId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id))
+    return { success: false, message: "The goal could not be found." };
+  const supabase = await createClient();
+  if (!supabase)
+    return { success: false, message: "Supabase is not configured." };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, message: "Your session expired." };
+  const { error } = await supabase
+    .from("goal_milestones")
+    .update({ completed_at: null })
+    .eq("goal_id", id)
+    .eq("user_id", user.id)
+    .not("completed_at", "is", null);
+  if (error)
+    return { success: false, message: "The milestones could not be unchecked." };
+  revalidatePath("/goals");
+  revalidatePath("/dashboard");
+  return { success: true, message: "Milestones unchecked." };
+}
+
 export async function deleteMilestoneAction(
   formData: FormData,
 ): Promise<GoalActionState> {

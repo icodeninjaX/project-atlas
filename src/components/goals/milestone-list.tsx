@@ -648,6 +648,20 @@ export function MilestoneList({
       </div>
       {milestonesOpen && (
         <div id={milestonesId} className="mt-2">
+          {milestones.some((milestone) => milestone.completed_at) && (
+            <OfflineMutationForm
+              mutation="milestone.uncheckAll"
+              className="mb-2 flex justify-end"
+            >
+              <input type="hidden" name="goalId" value={goalId} />
+              <MilestoneMutationButton
+                idleLabel="Uncheck all milestones"
+                pendingLabel="Unchecking all milestones"
+                idleText="Uncheck all"
+                pendingText="Unchecking…"
+              />
+            </OfflineMutationForm>
+          )}
           {milestones.length ? (
             <div className="space-y-0.5">
               {milestones.map((milestone) => (
