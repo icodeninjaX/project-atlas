@@ -278,10 +278,39 @@ export default async function TasksPage({
       <TaskViewNav selected={selected} counts={counts} />
 
       <div id="task-results" className="scroll-mt-20 max-sm:pb-16">
+        {groups.length === 0 ? (
+          <div className="mt-5 sm:mt-6">
+            <EmptyState
+              icon={emptyView.icon}
+              title={emptyView.title}
+              description={emptyView.description}
+              action={
+                emptyView.action.label === "Add task" ? (
+                  <TaskCreateTrigger />
+                ) : (
+                  <Button asChild size="sm">
+                    <Link
+                      href={emptyView.action.href as `/tasks?view=${string}`}
+                    >
+                      {emptyView.action.label}
+                    </Link>
+                  </Button>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <TaskList
+            groups={groups}
+            today={today}
+            highlightId={highlightId}
+            scheduledTasks={scheduledTasks}
+          />
+        )}
         {selected === "completed" && (page > 1 || hasNextPage) && (
           <nav
             aria-label="Completed task pages"
-            className="mt-4 flex items-center justify-between gap-2"
+            className="mt-4 flex items-center justify-end gap-2"
           >
             {page > 1 ? (
               <Button asChild variant="secondary">
@@ -313,35 +342,6 @@ export default async function TasksPage({
               </Button>
             )}
           </nav>
-        )}
-        {groups.length === 0 ? (
-          <div className="mt-5 sm:mt-6">
-            <EmptyState
-              icon={emptyView.icon}
-              title={emptyView.title}
-              description={emptyView.description}
-              action={
-                emptyView.action.label === "Add task" ? (
-                  <TaskCreateTrigger />
-                ) : (
-                  <Button asChild size="sm">
-                    <Link
-                      href={emptyView.action.href as `/tasks?view=${string}`}
-                    >
-                      {emptyView.action.label}
-                    </Link>
-                  </Button>
-                )
-              }
-            />
-          </div>
-        ) : (
-          <TaskList
-            groups={groups}
-            today={today}
-            highlightId={highlightId}
-            scheduledTasks={scheduledTasks}
-          />
         )}
       </div>
     </PageShell>
