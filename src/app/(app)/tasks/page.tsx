@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { TaskCreatePanel } from "@/components/tasks/task-create-panel";
 import { TaskCreateTrigger } from "@/components/tasks/task-create-trigger";
 import { TaskList } from "@/components/tasks/task-list";
@@ -32,6 +33,7 @@ import { PageShell } from "@/components/shared/page-shell";
 
 export const metadata = { title: "Tasks" };
 
+const COMPLETED_PAGE_SIZE = 10;
 const TASK_COLUMNS =
   "id,title,description,status,priority,scheduled_for,scheduled_time,due_at,estimated_minutes,energy_required,completed_at";
 
@@ -84,10 +86,26 @@ const emptyViews: Record<
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; create?: string; highlight?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    create?: string;
+    highlight?: string;
+    page?: string;
+  }>;
 }) {
   const params = await searchParams;
   const selected = parseTaskView(params.view);
+  const requestedPage =
+    typeof params.page === "string" && /^[1-9]\d*$/.test(params.page)
+      ? Number(params.page)
+      : 1;
+  const page =
+    selected === "completed" &&
+    Number.isSafeInteger(requestedPage * COMPLETED_PAGE_SIZE)
+      ? requestedPage
+      : 1;
+  const offset = (page - 1) * COMPLETED_PAGE_SIZE;
+  let hasNextPage = false;
   const emptyView = emptyViews[selected];
   const highlightId =
     params.highlight && UUID_PATTERN.test(params.highlight)
@@ -142,11 +160,15 @@ export default async function TasksPage({
       // Most recently finished first, so the list reads as a log.
       query = query
         .order("completed_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
     } else {
       query = query.order("created_at", { ascending: false });
     }
-    query = query.limit(100);
+    query =
+      selected === "completed"
+        ? query.range(offset, offset + COMPLETED_PAGE_SIZE)
+        : query.limit(100);
     const scheduledTasksQuery = supabase
       .from("tasks")
       .select("id,title,scheduled_for,scheduled_time,estimated_minutes")
@@ -188,6 +210,16 @@ export default async function TasksPage({
     ]);
     taskDefaults = preferencesResult.data;
     tasks = taskResult.data ?? [];
+    if (selected === "completed") {
+      if (page > 1 && tasks.length === 0 && !taskResult.error) {
+        const resetParams = new URLSearchParams({ view: "completed" });
+        if (highlightId) resetParams.set("highlight", highlightId);
+        if (params.create === "true") resetParams.set("create", "true");
+        redirect(`/tasks?${resetParams}`);
+      }
+      hasNextPage = tasks.length > COMPLETED_PAGE_SIZE;
+      tasks = tasks.slice(0, COMPLETED_PAGE_SIZE);
+    }
     scheduledTasks = scheduledTaskResult.data ?? [];
     todayPlan = summarizeTodayPlan(
       todayPlanResult.data ?? [],
@@ -245,7 +277,43 @@ export default async function TasksPage({
 
       <TaskViewNav selected={selected} counts={counts} />
 
-      <div className="max-sm:pb-16">
+      <div id="task-results" className="scroll-mt-20 max-sm:pb-16">
+        {selected === "completed" && (page > 1 || hasNextPage) && (
+          <nav
+            aria-label="Completed task pages"
+            className="mt-4 flex items-center justify-between gap-2"
+          >
+            {page > 1 ? (
+              <Button asChild variant="secondary">
+                <Link
+                  href={`/tasks?view=completed&page=${page - 1}#task-results`}
+                >
+                  Previous
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="secondary" disabled>
+                Previous
+              </Button>
+            )}
+            <span aria-current="page" className="text-muted-foreground text-sm">
+              Page {page}
+            </span>
+            {hasNextPage ? (
+              <Button asChild variant="secondary">
+                <Link
+                  href={`/tasks?view=completed&page=${page + 1}#task-results`}
+                >
+                  Next
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="secondary" disabled>
+                Next
+              </Button>
+            )}
+          </nav>
+        )}
         {groups.length === 0 ? (
           <div className="mt-5 sm:mt-6">
             <EmptyState
