@@ -42,7 +42,10 @@ beforeEach(() => {
     emulator.fetch(input, init),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 type CaseRun = {
   id: string;
@@ -61,13 +64,15 @@ type CaseRun = {
 };
 
 async function runCase(item: EvalCase): Promise<CaseRun> {
+  // The runway tools also read Date directly when selecting the budget month.
+  const now = new Date(item.clock);
+  vi.useFakeTimers({ toFake: ["Date"], now });
   const answerable = item.expectedStatus.some(
     (status) => status === "answered" || status === "partial_answer",
   );
   emulator = createEmulator(fixtureTables(item.variant), item.owner);
   const events: V2ProgressEvent[] = [];
   const policy = { consent, route: SHARED_ROUTE };
-  const now = new Date(item.clock);
   let evidence = 0;
   const ask = (question: string, contextToken: string | null) =>
     runAnalystV2(
