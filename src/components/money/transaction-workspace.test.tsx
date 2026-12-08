@@ -15,7 +15,8 @@ afterEach(() => {
 });
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push }) }));
 
 vi.mock("@/components/ui/tooltip", () => ({
   TooltipHint: ({ children }: { children: ReactNode }) => children,
@@ -125,6 +126,26 @@ describe("TransactionWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByText("Canteen")).toBeVisible();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("pages through account history and disables navigation at the boundaries", () => {
+    const { rerender } = render(
+      <TransactionWorkspace {...props} accountFilter="account-1" hasNextPage />,
+    );
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(push).toHaveBeenCalledWith(
+      "/money/transactions?account=account-1&page=2#transaction-history",
+    );
+    rerender(
+      <TransactionWorkspace {...props} accountFilter="account-1" page={2} />,
+    );
+    expect(screen.getByText("Page 2")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(push).toHaveBeenCalledWith(
+      "/money/transactions?account=account-1&page=1#transaction-history",
+    );
   });
 
   it("filters by account through the URL so the server applies it", () => {

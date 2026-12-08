@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import {
   TransactionWorkspace,
   type TransactionHistoryItem,
@@ -12,7 +13,7 @@ import { PageShell } from "@/components/shared/page-shell";
 
 export const metadata = { title: "Transactions" };
 
-const HISTORY_LIMIT = 100;
+const PAGE_SIZE = 100;
 const TRANSACTION_COLUMNS =
   "id,account_id,category_id,transaction_type,amount_centavos,transaction_date,transaction_time,created_at,merchant_or_source,description,financial_accounts(name),transaction_categories(name,icon)";
 
@@ -51,6 +52,14 @@ export default async function TransactionsPage({
     typeof query.account === "string" && UUID_PATTERN.test(query.account)
       ? query.account
       : null;
+  const requestedPage =
+    typeof query.page === "string" && /^[1-9]\d*$/.test(query.page)
+      ? Number(query.page)
+      : 1;
+  const page = Number.isSafeInteger(requestedPage * PAGE_SIZE)
+    ? requestedPage
+    : 1;
+  const offset = (page - 1) * PAGE_SIZE;
   const today = todayInManila();
   const month = monthBounds(today);
   const supabase = await createClient();
@@ -87,7 +96,8 @@ export default async function TransactionsPage({
             .order("transaction_date", { ascending: false })
             .order("transaction_time", { ascending: false, nullsFirst: false })
             .order("created_at", { ascending: false })
-            .limit(HISTORY_LIMIT),
+            .order("id", { ascending: false })
+            .range(offset, offset + PAGE_SIZE),
           supabase
             .from("user_preferences")
             .select("default_account_id")
@@ -111,7 +121,19 @@ export default async function TransactionsPage({
           { data: null },
           { incomeCentavos: 0, expenseCentavos: 0, entryCount: 0 },
         ];
-  const recentTransactions = transactionsResult.data ?? [];
+  const rows = transactionsResult.data ?? [];
+  if (
+    page > 1 &&
+    !rows.length &&
+    !("error" in transactionsResult && transactionsResult.error)
+  ) {
+    redirect(
+      accountFilter
+        ? `/money/transactions?account=${accountFilter}`
+        : "/money/transactions",
+    );
+  }
+  const recentTransactions = rows.slice(0, PAGE_SIZE);
   const highlighted = highlightedTransactionResult.data;
   // A highlighted entry older than the history cap joins the list in its
   // dated place, so the history stays newest-first.
@@ -193,7 +215,8 @@ export default async function TransactionsPage({
         initialView={initialView}
         highlightId={highlightId ?? null}
         accountFilter={accountFilter}
-        historyLimit={HISTORY_LIMIT}
+        page={page}
+        hasNextPage={rows.length > PAGE_SIZE}
         summary={
           <TransactionSummary
             monthLabel={monthName(today)}

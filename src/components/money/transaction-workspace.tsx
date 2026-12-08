@@ -72,8 +72,8 @@ type TransactionWorkspaceProps = {
   accountFilter?: string | null;
   /** Shown above History; hidden while recording so the form leads. */
   summary?: ReactNode;
-  /** The history query's row cap, to say when older entries are not shown. */
-  historyLimit?: number;
+  page?: number;
+  hasNextPage?: boolean;
 };
 
 const VIEWS = [
@@ -110,7 +110,8 @@ export function TransactionWorkspace({
   highlightId = null,
   accountFilter = null,
   summary,
-  historyLimit,
+  page = 1,
+  hasNextPage = false,
 }: TransactionWorkspaceProps) {
   const [view, setView] = useState<TransactionWorkspaceView>(
     initialView ?? "history",
@@ -197,7 +198,8 @@ export function TransactionWorkspace({
             highlightId={highlightId}
             accountFilter={accountFilter}
             merchantMemory={merchantMemory}
-            historyLimit={historyLimit}
+            page={page}
+            hasNextPage={hasNextPage}
             onRecord={() => setView("record")}
           />
           {/* Phones: a new entry stays one tap away while scrolling history.
@@ -284,7 +286,8 @@ function TransactionHistory({
   highlightId,
   accountFilter = null,
   merchantMemory,
-  historyLimit,
+  page = 1,
+  hasNextPage = false,
   onRecord,
 }: Omit<TransactionWorkspaceProps, "initialView" | "summary"> & {
   merchantMemory: MerchantMemory[];
@@ -357,6 +360,15 @@ function TransactionHistory({
     });
   }
 
+  function changePage(nextPage: number) {
+    const params = new URLSearchParams();
+    if (accountFilter) params.set("account", accountFilter);
+    params.set("page", String(nextPage));
+    startNavigation(() =>
+      router.push(`/money/transactions?${params}#transaction-history` as Route),
+    );
+  }
+
   function clearFilters() {
     setQuery("");
     setTypeFilter("all");
@@ -365,9 +377,7 @@ function TransactionHistory({
 
   const countLabel = filtering
     ? `${filtered.length} of ${transactions.length} shown`
-    : historyLimit && transactions.length >= historyLimit
-      ? `Latest ${transactions.length} entries`
-      : `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`;
+    : `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`;
 
   return (
     <section
@@ -422,7 +432,11 @@ function TransactionHistory({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search merchant, category, note"
+                placeholder={
+                  page > 1 || hasNextPage
+                    ? "Search this page"
+                    : "Search merchant, category, note"
+                }
                 aria-label="Search transactions"
                 className="bg-card rounded-full pl-10"
               />
@@ -609,6 +623,33 @@ function TransactionHistory({
           )}
         </>
       )}
+
+      {page > 1 || hasNextPage ? (
+        <nav
+          aria-label="Transaction history pages"
+          className="mt-4 flex items-center justify-between gap-2"
+        >
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={page === 1 || navigating}
+            onClick={() => changePage(page - 1)}
+          >
+            Previous
+          </Button>
+          <span aria-current="page" className="text-muted-foreground text-sm">
+            Page {page}
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!hasNextPage || navigating}
+            onClick={() => changePage(page + 1)}
+          >
+            Next
+          </Button>
+        </nav>
+      ) : null}
 
       <MoneySheet
         open={editing !== null}
