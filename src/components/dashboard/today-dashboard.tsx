@@ -87,11 +87,15 @@ function situationItems(dashboard: DashboardData): SituationItem[] {
   return [
     {
       label: "Career",
-      value: plural(career.follow_up, "overdue follow-up"),
-      detail:
-        career.interviews > 0
-          ? `${career.active} active · ${career.interviews} interviewing`
-          : plural(career.active, "active application"),
+      value:
+        career.follow_up > 0
+          ? plural(career.follow_up, "overdue follow-up")
+          : "No overdue follow-ups",
+      detail: [
+        { label: "Active applications", value: career.active },
+        { label: "Interviewing", value: career.interviews },
+        { label: "Applied this month", value: career.submitted_month },
+      ],
       href: "/career",
       spanRows: true,
       urgent: career.follow_up > 0,

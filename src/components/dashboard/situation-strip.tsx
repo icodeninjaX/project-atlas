@@ -8,7 +8,7 @@ import styles from "./today.module.css";
 export type SituationItem = {
   label: string;
   value: string;
-  detail: string;
+  detail: string | readonly { label: string; value: number }[];
   href: Route;
   spanRows?: boolean;
   urgent?: boolean;
@@ -123,9 +123,27 @@ export function SituationStrip({ items }: { items: SituationItem[] }) {
                 ) : null}
                 <span className="min-w-0">{item.value}</span>
               </span>
-              <span className="text-muted-foreground mt-1 block text-xs leading-5 break-words">
-                {item.detail}
-              </span>
+              {typeof item.detail === "string" ? (
+                <span className="text-muted-foreground mt-1 block text-xs leading-5 break-words">
+                  {item.detail}
+                </span>
+              ) : (
+                <dl className="border-border/70 mt-3 grid gap-1.5 border-t pt-2.5 text-xs leading-4">
+                  {item.detail.map(({ label, value }) => (
+                    <div
+                      key={label}
+                      className="flex min-w-0 items-baseline justify-between gap-2"
+                    >
+                      <dt className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">
+                        {label}
+                      </dt>
+                      <dd className="text-foreground shrink-0 font-semibold tabular-nums">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </Link>
           );
         })}

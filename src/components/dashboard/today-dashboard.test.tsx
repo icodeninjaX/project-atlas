@@ -112,27 +112,41 @@ describe("TodayDashboard", () => {
     expect(screen.getByRole("link", { name: /^Tasks/ })).toHaveTextContent(
       "2 overdue5 due today · 2h 20m",
     );
-    expect(screen.getByRole("link", { name: /^Career/ })).toHaveTextContent(
-      "1 overdue follow-up6 active · 2 interviewing",
-    );
+    const career = within(situation.getByRole("link", { name: /^Career/ }));
+    expect(career.getByText("1 overdue follow-up")).toBeInTheDocument();
+    expect(
+      career.getByText("Active applications").nextElementSibling,
+    ).toHaveTextContent(/^6$/);
+    expect(
+      career.getByText("Interviewing").nextElementSibling,
+    ).toHaveTextContent(/^2$/);
+    expect(
+      career.getByText("Applied this month").nextElementSibling,
+    ).toHaveTextContent(/^4$/);
     expect(screen.getByRole("link", { name: /^Goals/ })).toHaveTextContent(
       "1 activePay off the card · 62%",
     );
   });
 
-  it("falls back to plain details when there are no minutes, interviews or goals", () => {
+  it("shows zero career counts and plain details when there are no minutes or goals", () => {
     renderToday({
       tasks: { ...dashboard.tasks, remaining_minutes: 0 },
-      career: { ...dashboard.career, follow_up: 0, interviews: 0 },
+      career: {
+        active: 0,
+        follow_up: 0,
+        interviews: 0,
+        offers: 0,
+        submitted_month: 0,
+      },
       goals: [],
     });
 
     expect(screen.getByRole("link", { name: /^Tasks/ })).toHaveTextContent(
       /5 due today$/,
     );
-    expect(screen.getByRole("link", { name: /^Career/ })).toHaveTextContent(
-      "0 overdue follow-ups6 active applications",
-    );
+    const career = within(screen.getByRole("link", { name: /^Career/ }));
+    expect(career.getByText("No overdue follow-ups")).toBeInTheDocument();
+    expect(career.getAllByText("0")).toHaveLength(3);
     expect(screen.getByRole("link", { name: /^Goals/ })).toHaveTextContent(
       "Define an outcome",
     );
