@@ -1,11 +1,23 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { PrivacyProvider } from "@/components/privacy/privacy-provider";
 import {
   FinancialOverview,
   type FinancialSnapshot,
+  type RecentTransaction,
 } from "./financial-overview";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem("atlas:privacy-mode:test-user");
+  delete document.documentElement.dataset.atlasPrivacy;
+});
 
 const financial: FinancialSnapshot = {
   total_balance_centavos: 1_304_350,
@@ -17,9 +29,32 @@ const financial: FinancialSnapshot = {
   days_until_payday: 14,
 };
 
+const transactions: RecentTransaction[] = [
+  {
+    id: "t1",
+    transaction_type: "expense",
+    amount_centavos: 12550,
+    merchant_or_source: "Sample café",
+    transaction_date: "2026-10-03",
+  },
+  {
+    id: "t2",
+    transaction_type: "income",
+    amount_centavos: 500000,
+    merchant_or_source: null,
+    transaction_date: "2026-10-01",
+  },
+];
+
 describe("FinancialOverview", () => {
   it("leads with the available balance and keeps money links reachable", () => {
-    render(<FinancialOverview financial={financial} monthName="October" />);
+    render(
+      <FinancialOverview
+        financial={financial}
+        monthName="October"
+        recentTransactions={[]}
+      />,
+    );
 
     expect(screen.getByText("Available balance")).toBeInTheDocument();
     const balance = screen.getByText("Available balance").nextElementSibling;
@@ -37,18 +72,13 @@ describe("FinancialOverview", () => {
     );
   });
 
-  it("shows the month's cash flow, budget use, and next debt deadline", () => {
-    render(<FinancialOverview financial={financial} monthName="October" />);
-
-    expect(screen.getByText("October so far")).toBeInTheDocument();
-    expect(screen.getByText("Money in").nextElementSibling).toHaveTextContent(
-      "₱50,500.00",
-    );
-    expect(screen.getByText("Money out").nextElementSibling).toHaveTextContent(
-      "₱40,975.00",
-    );
-    expect(screen.getByText(/kept so far/)).toHaveTextContent(
-      "+₱9,525.00 kept so far",
+  it("keeps budget use and the next debt deadline in their own cards", () => {
+    render(
+      <FinancialOverview
+        financial={financial}
+        monthName="October"
+        recentTransactions={[]}
+      />,
     );
 
     const budget = screen.getByRole("link", { name: /Budget left/ });
@@ -62,11 +92,12 @@ describe("FinancialOverview", () => {
     expect(debt).toHaveTextContent("Next due Oct 16, 2026");
   });
 
-  it("adds the savings rate and how far through the month the budget is", () => {
+  it("shows how far through the month the budget is", () => {
     render(
       <FinancialOverview
         financial={financial}
         monthName="October"
+        recentTransactions={[]}
         pace={{
           phase: "current",
           daysInMonth: 31,
@@ -77,24 +108,79 @@ describe("FinancialOverview", () => {
       />,
     );
 
-    // ₱9,525 kept of ₱50,500 income.
-    expect(screen.getByText("19% of income")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Budget left/ })).toHaveTextContent(
       "Day 14 of 31",
     );
   });
 
-  it("leaves out the savings rate when more went out than came in", () => {
+  it("shows recent transaction names, dates and signed amounts with a history link", () => {
     render(
       <FinancialOverview
-        financial={{ ...financial, expense_month_centavos: 6_000_000 }}
+        financial={financial}
         monthName="October"
+        recentTransactions={transactions}
       />,
     );
 
-    expect(screen.getByText(/more out than in/)).toBeInTheDocument();
-    expect(screen.queryByText(/of income/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Day \d+ of/)).not.toBeInTheDocument();
+    const recent = within(
+      screen.getByRole("region", { name: "Recent transactions" }),
+    );
+    const [expense, income] = recent.getAllByRole("listitem");
+    expect(expense).toHaveTextContent("Sample café");
+    expect(expense).toHaveTextContent("Oct 3, 2026");
+    expect(expense).toHaveTextContent("−₱125.50");
+    expect(income).toHaveTextContent("Income");
+    expect(income).toHaveTextContent("+₱5,000.00");
+    expect(
+      recent.getByRole("link", { name: "View all transactions" }),
+    ).toHaveAttribute("href", "/money/transactions");
+    expect(screen.queryByText("October so far")).not.toBeInTheDocument();
+  });
+
+  it("distinguishes a failed transaction read from no recorded transactions", () => {
+    const { rerender } = render(
+      <FinancialOverview
+        financial={financial}
+        monthName="October"
+        recentTransactions={[]}
+      />,
+    );
+    expect(screen.getByText("No transactions yet.")).toBeInTheDocument();
+    rerender(
+      <FinancialOverview
+        financial={financial}
+        monthName="October"
+        recentTransactions={null}
+      />,
+    );
+    expect(
+      screen.getByText("Couldn’t load recent transactions."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No transactions yet.")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View all transactions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides transaction names and amounts in privacy mode", async () => {
+    localStorage.setItem("atlas:privacy-mode:test-user", "hidden");
+    render(
+      <PrivacyProvider userId="test-user">
+        <FinancialOverview
+          financial={financial}
+          monthName="October"
+          recentTransactions={transactions}
+        />
+      </PrivacyProvider>,
+    );
+    const recent = within(
+      screen.getByRole("region", { name: "Recent transactions" }),
+    );
+    await waitFor(() => {
+      expect(recent.queryByText("Sample café")).not.toBeInTheDocument();
+      expect(recent.queryByText(/125\.50|5,000\.00/)).not.toBeInTheDocument();
+    });
+    expect(recent.getAllByLabelText("Hidden sensitive value")).toHaveLength(3);
   });
 
   it("names overspending and an unplanned month plainly", () => {
@@ -102,6 +188,7 @@ describe("FinancialOverview", () => {
       <FinancialOverview
         financial={{ ...financial, remaining_budget_centavos: -50_000 }}
         monthName="October"
+        recentTransactions={[]}
       />,
     );
 
@@ -121,15 +208,13 @@ describe("FinancialOverview", () => {
           days_until_payday: null,
         }}
         monthName="October"
+        recentTransactions={[]}
       />,
     );
 
     expect(
       screen.getByRole("link", { name: /No budget set.*Plan October/ }),
     ).toHaveAttribute("href", "/money/budget");
-    expect(
-      screen.getByText("No income or expenses recorded yet this month."),
-    ).toBeInTheDocument();
     expect(screen.getByText("No active deadline")).toBeInTheDocument();
     expect(screen.queryByText(/Payday/)).not.toBeInTheDocument();
   });
@@ -143,6 +228,7 @@ describe("FinancialOverview", () => {
           debt_remaining_centavos: 1_234_567_850,
         }}
         monthName="October"
+        recentTransactions={[]}
       />,
     );
 
