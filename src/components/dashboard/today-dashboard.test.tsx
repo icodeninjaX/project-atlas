@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getWisdomQuote } from "@/lib/gratitude/gratitude-reflections";
 import { TodayDashboard, type DashboardData } from "./today-dashboard";
@@ -98,12 +98,17 @@ describe("TodayDashboard", () => {
     ]);
   });
 
-  it("summarizes each area in the situation tiles", () => {
+  it("summarizes career, tasks and goals in Situation and keeps cash in Financial position", () => {
     renderToday();
 
-    expect(
-      screen.getByRole("link", { name: /Available cash/ }),
-    ).toHaveTextContent("Payday in 14 days");
+    const situation = within(screen.getByRole("region", { name: "Situation" }));
+    expect(situation.getAllByRole("link")).toHaveLength(3);
+    expect(situation.queryByText("Available cash")).not.toBeInTheDocument();
+    const financial = within(
+      screen.getByRole("region", { name: "Financial position" }),
+    );
+    expect(financial.getByText("Available balance")).toBeInTheDocument();
+    expect(financial.getByText("Payday in 14 days")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Tasks/ })).toHaveTextContent(
       "2 overdue5 due today · 2h 20m",
     );
@@ -115,17 +120,13 @@ describe("TodayDashboard", () => {
     );
   });
 
-  it("falls back to plain details when there is no payday or goal", () => {
+  it("falls back to plain details when there are no minutes, interviews or goals", () => {
     renderToday({
-      financial: { ...dashboard.financial, days_until_payday: null },
       tasks: { ...dashboard.tasks, remaining_minutes: 0 },
       career: { ...dashboard.career, follow_up: 0, interviews: 0 },
       goals: [],
     });
 
-    expect(
-      screen.getByRole("link", { name: /Available cash/ }),
-    ).toHaveTextContent("Active accounts");
     expect(screen.getByRole("link", { name: /^Tasks/ })).toHaveTextContent(
       /5 due today$/,
     );
