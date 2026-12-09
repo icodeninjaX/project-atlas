@@ -47,17 +47,33 @@ export default async function DashboardPage() {
   weekStartDate.setUTCDate(localNoon.getUTCDate() + mondayOffset);
   const weekStart = weekStartDate.toISOString().slice(0, 10);
   const supabase = await createClient();
-  const [dashboardResult, signalResult, daylineResult] = supabase
-    ? await Promise.all([
-        supabase.rpc("dashboard_snapshot", {
-          p_today: today,
-          p_month_start: monthStart,
-          p_week_start: weekStart,
-        }),
-        loadSignals(supabase, now).catch(() => null),
-        loadDayline(supabase, now).catch(() => null),
-      ])
-    : [{ data: null }, null, null];
+  const [dashboardResult, signalResult, daylineResult, recentTransactions] =
+    supabase
+      ? await Promise.all([
+          supabase.rpc("dashboard_snapshot", {
+            p_today: today,
+            p_month_start: monthStart,
+            p_week_start: weekStart,
+          }),
+          loadSignals(supabase, now).catch(() => null),
+          loadDayline(supabase, now).catch(() => null),
+          // The session client keeps this read subject to transaction owner RLS.
+          supabase
+            .from("transactions")
+            .select(
+              "id,transaction_type,amount_centavos,transaction_date,merchant_or_source",
+            )
+            .order("transaction_date", { ascending: false })
+            .order("transaction_time", { ascending: false, nullsFirst: false })
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(3)
+            .then(
+              ({ data, error }) => (error ? null : data),
+              () => null,
+            ),
+        ])
+      : [{ data: null }, null, null, null];
   const { data } = dashboardResult;
   const dashboard = (data as DashboardData | null) ?? emptyData;
   const dashboardSignals = signalResult
@@ -81,6 +97,7 @@ export default async function DashboardPage() {
     <TodayDashboard
       now={now}
       dashboard={dashboard}
+      recentTransactions={recentTransactions}
       dayline={{
         items: daylineItems,
         plannedMinutes: daylineResult?.plannedMinutes,

@@ -8,6 +8,7 @@ import { NextBestActions } from "@/components/dashboard/next-best-actions";
 import {
   FinancialOverview,
   type FinancialSnapshot,
+  type RecentTransaction,
 } from "@/components/dashboard/financial-overview";
 import { GratitudeCard } from "@/components/dashboard/gratitude-card";
 import {
@@ -127,6 +128,7 @@ function situationItems(dashboard: DashboardData): SituationItem[] {
 export function TodayDashboard({
   now,
   dashboard,
+  recentTransactions,
   dayline,
   nextBestActions,
   signals,
@@ -134,6 +136,7 @@ export function TodayDashboard({
 }: {
   now: Date;
   dashboard: DashboardData;
+  recentTransactions: readonly RecentTransaction[] | null;
   dayline: TodayDayline;
   nextBestActions: NextBestAction[];
   signals: Signal[] | null;
@@ -191,6 +194,7 @@ export function TodayDashboard({
       <div className="mt-8 grid gap-4 sm:mt-10 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.85fr)] xl:gap-6">
         <FinancialOverview
           financial={dashboard.financial}
+          recentTransactions={recentTransactions}
           monthName={manilaMonthName(now)}
           pace={monthPace(today.slice(0, 7), today)}
         />

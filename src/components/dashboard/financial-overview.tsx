@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ChartPie,
   Landmark,
+  ReceiptText,
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
@@ -13,10 +14,12 @@ import {
   dashboardCardClass,
   dashboardTileClass,
 } from "@/components/dashboard/dashboard-card";
-import { MoneyAmount } from "@/components/money/money-amount";
+import { FlowAmount, MoneyAmount } from "@/components/money/money-amount";
+import { SensitiveValue } from "@/components/privacy/privacy-provider";
 import type { MonthPace } from "@/lib/budgets/plan";
-import { budgetUsage, cashFlow, paydayLabel } from "@/lib/dashboard/today";
+import { budgetUsage, paydayLabel } from "@/lib/dashboard/today";
 import { formatCalendarDate } from "@/lib/dates/dates";
+import type { Tables } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import styles from "./today.module.css";
 
@@ -58,89 +61,87 @@ function Bar({
   );
 }
 
-function FlowRow({
-  label,
-  centavos,
-  share,
-  barClassName,
+export type RecentTransaction = Pick<
+  Tables<"transactions">,
+  | "id"
+  | "transaction_type"
+  | "amount_centavos"
+  | "transaction_date"
+  | "merchant_or_source"
+>;
+
+function RecentTransactions({
+  transactions,
 }: {
-  label: string;
-  centavos: number;
-  share: number;
-  barClassName: string;
+  transactions: readonly RecentTransaction[] | null;
 }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">
-        <MoneyAmount centavos={centavos} quietCentavos />
-      </dd>
-      <dd className="mt-1.5 basis-full">
-        <Bar share={share} className={barClassName} />
-      </dd>
-    </div>
-  );
-}
-
-function CashFlow({
-  incomeCentavos,
-  expenseCentavos,
-  monthName,
-}: {
-  incomeCentavos: number;
-  expenseCentavos: number;
-  monthName: string;
-}) {
-  const flow = cashFlow(incomeCentavos, expenseCentavos);
-
-  return (
-    <div className={dashboardTileClass}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <p className="text-xs font-semibold">{monthName} so far</p>
-        <p className="text-muted-foreground text-[0.6875rem]">
-          Transfers excluded
-        </p>
-      </div>
-      {flow.empty ? (
-        <p className="text-muted-foreground mt-3 text-xs leading-5">
-          No income or expenses recorded yet this month.
-        </p>
-      ) : (
-        <>
-          <dl className="mt-3 space-y-3">
-            <FlowRow
-              label="Money in"
-              centavos={incomeCentavos}
-              share={flow.incomeShare}
-              barClassName="bg-positive"
-            />
-            <FlowRow
-              label="Money out"
-              centavos={expenseCentavos}
-              share={flow.expenseShare}
-              barClassName="bg-primary"
-            />
-          </dl>
-          <p className="border-border text-muted-foreground mt-3.5 border-t pt-3 text-xs leading-5">
-            <MoneyAmount
-              centavos={flow.netCentavos}
-              sign="always"
-              className={cn(
-                "font-mono font-semibold",
-                flow.netCentavos >= 0 ? "text-positive" : "text-destructive",
-              )}
-            />{" "}
-            {flow.netCentavos >= 0 ? "kept so far" : "more out than in"}
-            {flow.netCentavos > 0 && incomeCentavos > 0 ? (
-              <span className="text-positive ml-1.5 text-xs font-medium whitespace-nowrap">
-                {Math.round((flow.netCentavos / incomeCentavos) * 100)}% of
-                income
-              </span>
-            ) : null}
-          </p>
-        </>
+    <section
+      aria-labelledby="recent-transactions-title"
+      className={cn(
+        dashboardTileClass,
+        "flex flex-col @[16rem]:col-start-2 @[16rem]:row-span-2 @[16rem]:row-start-1",
       )}
-    </div>
+    >
+      <h3
+        id="recent-transactions-title"
+        className="flex min-w-0 items-start gap-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]"
+      >
+        <ReceiptText
+          aria-hidden="true"
+          className="text-primary size-3.5 shrink-0"
+        />
+        Recent transactions
+      </h3>
+      {transactions?.length ? (
+        <ul className="divide-border mt-2 divide-y">
+          {transactions.map((transaction) => {
+            const income = transaction.transaction_type === "income";
+            const merchant = transaction.merchant_or_source?.trim();
+
+            return (
+              <li key={transaction.id} className="min-w-0 py-2">
+                <p className="text-xs leading-4 font-medium [overflow-wrap:anywhere]">
+                  {merchant ? (
+                    <SensitiveValue>{merchant}</SensitiveValue>
+                  ) : income ? (
+                    "Income"
+                  ) : (
+                    "Expense"
+                  )}
+                </p>
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <time
+                    dateTime={transaction.transaction_date}
+                    className="text-muted-foreground text-[0.6875rem] leading-4"
+                  >
+                    {formatCalendarDate(transaction.transaction_date)}
+                  </time>
+                  <FlowAmount
+                    centavos={transaction.amount_centavos}
+                    direction={income ? "in" : "out"}
+                    className="min-w-0 font-mono text-xs leading-4 font-semibold [overflow-wrap:anywhere]"
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground mt-2 text-xs leading-5">
+          {transactions === null
+            ? "Couldn’t load recent transactions."
+            : "No transactions yet."}
+        </p>
+      )}
+      <Link
+        href="/money/transactions"
+        className="text-primary focus-visible:ring-ring mt-auto inline-flex min-h-11 items-center gap-1 self-start rounded-md pt-1 text-xs leading-4 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        View all transactions
+        <ArrowRight aria-hidden="true" className="size-3 shrink-0" />
+      </Link>
+    </section>
   );
 }
 
@@ -186,10 +187,12 @@ function MoneyTile({
 export function FinancialOverview({
   financial,
   monthName,
+  recentTransactions,
   pace,
 }: {
   financial: FinancialSnapshot;
   monthName: string;
+  recentTransactions: readonly RecentTransaction[] | null;
   /** This month's progress, for an even-pace marker on the budget. */
   pace?: MonthPace;
 }) {
@@ -212,36 +215,27 @@ export function FinancialOverview({
         action={{ href: "/money/accounts", label: "Money" }}
       />
 
-      <div className="mt-6 grid gap-5 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @lg:items-center @lg:gap-6">
-        <dl className="min-w-0">
-          <dt className="text-muted-foreground text-xs font-medium">
-            Available balance
-          </dt>
-          <dd className="mt-2 min-w-0 font-mono text-[clamp(2.125rem,10vw,2.875rem)] leading-none font-semibold tracking-[-0.025em] [overflow-wrap:anywhere] break-words">
-            <MoneyAmount
-              centavos={financial.total_balance_centavos}
-              quietCentavos
-            />
-          </dd>
-          <dd className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            <span className="text-muted-foreground text-xs">
-              Across active accounts
-            </span>
-            {payday ? (
-              <span className="text-positive text-xs font-medium">
-                {payday}
-              </span>
-            ) : null}
-          </dd>
-        </dl>
-        <CashFlow
-          incomeCentavos={financial.income_month_centavos}
-          expenseCentavos={financial.expense_month_centavos}
-          monthName={monthName}
-        />
-      </div>
+      <dl className="mt-6 min-w-0">
+        <dt className="text-muted-foreground text-xs font-medium">
+          Available balance
+        </dt>
+        <dd className="mt-2 min-w-0 font-mono text-[clamp(2.125rem,10vw,2.875rem)] leading-none font-semibold tracking-[-0.025em] [overflow-wrap:anywhere] break-words">
+          <MoneyAmount
+            centavos={financial.total_balance_centavos}
+            quietCentavos
+          />
+        </dd>
+        <dd className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span className="text-muted-foreground text-xs">
+            Across active accounts
+          </span>
+          {payday ? (
+            <span className="text-positive text-xs font-medium">{payday}</span>
+          ) : null}
+        </dd>
+      </dl>
 
-      <div className="mt-3 grid gap-3 @[18rem]:grid-cols-2">
+      <div className="mt-4 grid gap-3 @[16rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
         <MoneyTile
           href="/money/budget"
           icon={ChartPie}
@@ -318,6 +312,7 @@ export function FinancialOverview({
               : "No active deadline"}
           </span>
         </MoneyTile>
+        <RecentTransactions transactions={recentTransactions} />
       </div>
 
       <div className="mt-auto flex justify-end pt-2">

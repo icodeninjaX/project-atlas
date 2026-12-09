@@ -47,6 +47,7 @@ function renderToday(overrides: Partial<DashboardData> = {}) {
     <TodayDashboard
       now={new Date("2026-10-01T15:30:00+08:00")}
       dashboard={{ ...dashboard, ...overrides }}
+      recentTransactions={[]}
       dayline={{
         items: [
           {
@@ -93,6 +94,7 @@ describe("TodayDashboard", () => {
       "dayline-title",
       "situation-title",
       "financial-snapshot",
+      "recent-transactions-title",
       "dashboard-signals",
       "week-position",
     ]);
