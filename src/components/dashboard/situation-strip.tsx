@@ -2,7 +2,6 @@ import { ArrowUpRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { SensitiveValue } from "@/components/privacy/privacy-provider";
 import { cn } from "@/lib/utils";
 import styles from "./today.module.css";
 
@@ -11,7 +10,7 @@ export type SituationItem = {
   value: string;
   detail: string;
   href: Route;
-  sensitive?: boolean;
+  spanRows?: boolean;
   urgent?: boolean;
   /**
    * A small progress ring (0–1) in the corner. It is decoration: the value
@@ -77,18 +76,15 @@ export function SituationStrip({ items }: { items: SituationItem[] }) {
           Situation
         </h2>
         <p className="text-muted-foreground hidden text-xs sm:block">
-          Money, tasks, career and goals
+          Career, tasks and goals
         </p>
       </div>
-      {/* Columns follow the strip's width in rem, so large text gets fewer,
-          wider tiles while a 320 px phone still gets two. */}
-      <div className="grid grid-cols-1 gap-2.5 min-[360px]:gap-3 @[17rem]:grid-cols-2 @[56rem]:grid-cols-4">
+      {/* Use two columns only when there is room for readable cards. */}
+      <div className="grid grid-cols-1 gap-2.5 min-[360px]:gap-3 @[17rem]:grid-cols-2">
         {items.map((item) => {
-          const value = item.sensitive ? (
-            <SensitiveValue>{item.value}</SensitiveValue>
-          ) : (
-            item.value
-          );
+          const layout = item.spanRows
+            ? "@[17rem]:row-span-2 @[17rem]:justify-center"
+            : undefined;
 
           return (
             <Link
@@ -96,6 +92,7 @@ export function SituationStrip({ items }: { items: SituationItem[] }) {
               href={item.href}
               className={cn(
                 "group bg-card/90 focus-visible:ring-ring relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl p-3.5 shadow-[0_1px_2px_rgb(7_10_15/0.04)] transition-[box-shadow,transform] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none min-[360px]:p-4 sm:p-5 @[17rem]:min-h-24",
+                layout,
                 item.urgent ? "ring-destructive/30 ring-1" : styles.edge,
               )}
             >
@@ -124,7 +121,7 @@ export function SituationStrip({ items }: { items: SituationItem[] }) {
                     className="bg-destructive mt-[0.5625rem] size-1.5 shrink-0 rounded-full sm:mt-[0.6875rem]"
                   />
                 ) : null}
-                <span className="min-w-0">{value}</span>
+                <span className="min-w-0">{item.value}</span>
               </span>
               <span className="text-muted-foreground mt-1 block text-xs leading-5 break-words">
                 {item.detail}

@@ -26,10 +26,8 @@ import {
   manilaIsoDate,
   manilaMonthName,
   manilaWeekdayIndex,
-  paydayLabel,
 } from "@/lib/dashboard/today";
 import type { WisdomQuote } from "@/lib/gratitude/gratitude-reflections";
-import { formatCentavos } from "@/lib/money/money";
 import type { NextBestAction } from "@/lib/next-best-action/engine";
 import type { Signal } from "@/lib/signals/engine";
 import { formatTaskMinutes } from "@/lib/tasks/task-view";
@@ -83,16 +81,20 @@ function plural(count: number, word: string) {
 }
 
 function situationItems(dashboard: DashboardData): SituationItem[] {
-  const { financial, tasks, career, goals } = dashboard;
+  const { career, tasks, goals } = dashboard;
   const leadGoal = goals[0];
 
   return [
     {
-      label: "Available cash",
-      value: formatCentavos(financial.total_balance_centavos),
-      detail: paydayLabel(financial.days_until_payday) ?? "Active accounts",
-      href: "/money/accounts",
-      sensitive: true,
+      label: "Career",
+      value: plural(career.follow_up, "overdue follow-up"),
+      detail:
+        career.interviews > 0
+          ? `${career.active} active · ${career.interviews} interviewing`
+          : plural(career.active, "active application"),
+      href: "/career",
+      spanRows: true,
+      urgent: career.follow_up > 0,
     },
     {
       label: "Tasks",
@@ -104,16 +106,6 @@ function situationItems(dashboard: DashboardData): SituationItem[] {
           : `${tasks.today} due today`,
       href: "/tasks?view=overdue",
       urgent: tasks.overdue > 0,
-    },
-    {
-      label: "Career",
-      value: plural(career.follow_up, "overdue follow-up"),
-      detail:
-        career.interviews > 0
-          ? `${career.active} active · ${career.interviews} interviewing`
-          : plural(career.active, "active application"),
-      href: "/career",
-      urgent: career.follow_up > 0,
     },
     {
       label: "Goals",

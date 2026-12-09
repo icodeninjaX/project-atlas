@@ -67,6 +67,25 @@ test.describe("authenticated mobile responsive hardening", () => {
       await expect(page.getByText("Available balance")).toBeVisible();
       await expectNoDocumentOverflow(page);
 
+      const situation = page.getByRole("region", { name: "Situation" });
+      await expect(situation.getByRole("link")).toHaveCount(3);
+      if (viewport.width === 390) {
+        const [career, tasks, goals] = await Promise.all(
+          ["Career", "Tasks", "Goals"].map((label) =>
+            situation
+              .getByRole("link", { name: new RegExp(`^${label}`) })
+              .boundingBox(),
+          ),
+        );
+        expect(career!.x + career!.width).toBeLessThan(tasks!.x);
+        expect(career!.y).toBeCloseTo(tasks!.y);
+        expect(tasks!.x).toBeCloseTo(goals!.x);
+        expect(tasks!.y + tasks!.height).toBeLessThan(goals!.y);
+        expect(career!.y + career!.height).toBeCloseTo(
+          goals!.y + goals!.height,
+        );
+      }
+
       const rects = await page.evaluate(() => {
         const section = (id: string) => {
           const element = document.querySelector<HTMLElement>(
