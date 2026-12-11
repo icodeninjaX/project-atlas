@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  cleanup,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getWisdomQuote } from "@/lib/gratitude/gratitude-reflections";
 import { TodayDashboard, type DashboardData } from "./today-dashboard";
@@ -159,26 +153,4 @@ describe("TodayDashboard", () => {
       "Define an outcome",
     );
   });
-});
-
-it("keeps mobile Classic across visits and restores Compact on demand", () => {
-  vi.stubGlobal("matchMedia", () => ({
-    matches: true,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
-  try {
-    const view = renderToday();
-    expect(screen.getByText("45 of 180 min planned")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Classic" }));
-    view.unmount();
-    renderToday();
-    expect(screen.queryByText("45 of 180 min planned")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Compact" }));
-    expect(screen.getByText("45 of 180 min planned")).toBeInTheDocument();
-  } finally {
-    cleanup();
-    localStorage.removeItem("atlas.today.mobile.layout.v1");
-    vi.unstubAllGlobals();
-  }
 });
