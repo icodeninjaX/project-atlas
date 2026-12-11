@@ -1,3 +1,4 @@
+import { TodayLayout } from "./today-layout";
 import { CircleDollarSign, Moon, Plus, Sun, Sunrise } from "lucide-react";
 import Link from "next/link";
 import {
@@ -148,70 +149,75 @@ export function TodayDashboard({
 
   return (
     <PageShell>
-      <PageHeading
-        eyebrow={greeting.text}
-        meta={manilaDayLabel(now)}
-        title={
-          daylineItems.length ? "Your day, mapped." : "Your route is clear."
+      <TodayLayout
+        heading={
+          <PageHeading
+            eyebrow={greeting.text}
+            meta={manilaDayLabel(now)}
+            title={
+              daylineItems.length ? "Your day, mapped." : "Your route is clear."
+            }
+            description={
+              daylineItems.length
+                ? "One clear move now. The rest of your system stays within reach."
+                : "Add what matters and ATLAS will surface the next useful move."
+            }
+            actions={
+              <>
+                <Button asChild variant="secondary">
+                  <Link href="/money/transactions?create=true">
+                    <CircleDollarSign aria-hidden="true" className="size-4" />
+                    Record expense
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/tasks?create=true">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add task
+                  </Link>
+                </Button>
+              </>
+            }
+          />
         }
-        description={
-          daylineItems.length
-            ? "One clear move now. The rest of your system stays within reach."
-            : "Add what matters and ATLAS will surface the next useful move."
+        dayline={
+          <DaylineCommand
+            items={daylineItems}
+            plannedMinutes={dayline.plannedMinutes}
+            capacityMinutes={dayline.capacityMinutes}
+            energyLevel={dayline.energyLevel}
+            now={now}
+          />
         }
-        actions={
-          <>
-            <Button asChild variant="secondary">
-              <Link href="/money/transactions?create=true">
-                <CircleDollarSign aria-hidden="true" className="size-4" />
-                Record expense
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/tasks?create=true">
-                <Plus aria-hidden="true" className="size-4" />
-                Add task
-              </Link>
-            </Button>
-          </>
+        actions={<NextBestActions actions={nextBestActions} />}
+        situation={<SituationStrip items={situationItems(dashboard)} />}
+        finances={
+          <FinancialOverview
+            financial={dashboard.financial}
+            recentTransactions={recentTransactions}
+            monthName={manilaMonthName(now)}
+            pace={monthPace(today.slice(0, 7), today)}
+          />
         }
+        signals={<SignalsPanel signals={signals} />}
+        gratitude={
+          <GratitudeCard
+            initialQuote={wisdomQuote}
+            compact
+            className="rounded-2xl"
+          />
+        }
+        week={
+          <WeekPosition
+            dayIndex={manilaWeekdayIndex(now)}
+            reviewComplete={dashboard.review_complete}
+          />
+        }
+        signalCount={signals?.length}
+        balance={dashboard.financial.total_balance_centavos}
+        spent={dashboard.financial.expense_month_centavos}
+        plan={dayline}
       />
-
-      <div className="mt-6 sm:mt-8">
-        <DaylineCommand
-          items={daylineItems}
-          plannedMinutes={dayline.plannedMinutes}
-          capacityMinutes={dayline.capacityMinutes}
-          energyLevel={dayline.energyLevel}
-          now={now}
-        />
-      </div>
-
-      <NextBestActions actions={nextBestActions} />
-
-      <SituationStrip items={situationItems(dashboard)} />
-
-      <div className="mt-8 grid gap-4 sm:mt-10 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.85fr)] xl:gap-6">
-        <FinancialOverview
-          financial={dashboard.financial}
-          recentTransactions={recentTransactions}
-          monthName={manilaMonthName(now)}
-          pace={monthPace(today.slice(0, 7), today)}
-        />
-        <SignalsPanel signals={signals} />
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] lg:items-stretch xl:gap-6">
-        <GratitudeCard
-          initialQuote={wisdomQuote}
-          compact
-          className="rounded-2xl"
-        />
-        <WeekPosition
-          dayIndex={manilaWeekdayIndex(now)}
-          reviewComplete={dashboard.review_complete}
-        />
-      </div>
     </PageShell>
   );
 }
