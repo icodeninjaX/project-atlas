@@ -28,6 +28,7 @@ import {
   manilaMonthName,
   manilaWeekdayIndex,
 } from "@/lib/dashboard/today";
+import { formatCalendarDate } from "@/lib/dates/dates";
 import type { WisdomQuote } from "@/lib/gratitude/gratitude-reflections";
 import type { NextBestAction } from "@/lib/next-best-action/engine";
 import type { Signal } from "@/lib/signals/engine";
@@ -64,6 +65,13 @@ export type DashboardData = {
   }>;
 };
 
+export type CareerFollowUp = {
+  id: string;
+  company_name: string;
+  next_action: string | null;
+  next_action_at: string;
+};
+
 export type TodayDayline = {
   items: DashboardDaylineItem[];
   plannedMinutes?: number;
@@ -81,9 +89,14 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-function situationItems(dashboard: DashboardData): SituationItem[] {
+function situationItems(
+  dashboard: DashboardData,
+  followUp: CareerFollowUp | null | "unavailable",
+  today: string,
+): SituationItem[] {
   const { career, tasks, goals } = dashboard;
   const leadGoal = goals[0];
+  const nextFollowUp = typeof followUp === "object" ? followUp : null;
 
   return [
     {
@@ -97,7 +110,22 @@ function situationItems(dashboard: DashboardData): SituationItem[] {
         { label: "Interviewing", value: career.interviews },
         { label: "Applied this month", value: career.submitted_month },
       ],
-      href: "/career",
+      href: nextFollowUp
+        ? `/career?highlight=${nextFollowUp.id}#application-${nextFollowUp.id}`
+        : "/career",
+      nextAction: nextFollowUp
+        ? {
+            company: nextFollowUp.company_name,
+            action: nextFollowUp.next_action?.trim() || null,
+            dueAt: nextFollowUp.next_action_at,
+            dueLabel:
+              manilaIsoDate(new Date(nextFollowUp.next_action_at)) === today
+                ? "Due today"
+                : `Due ${formatCalendarDate(nextFollowUp.next_action_at)}`,
+          }
+        : followUp === "unavailable"
+          ? "unavailable"
+          : "none",
       spanRows: true,
       urgent: career.follow_up > 0,
     },
@@ -128,6 +156,7 @@ function situationItems(dashboard: DashboardData): SituationItem[] {
 export function TodayDashboard({
   now,
   dashboard,
+  careerFollowUp,
   recentTransactions,
   dayline,
   nextBestActions,
@@ -136,6 +165,7 @@ export function TodayDashboard({
 }: {
   now: Date;
   dashboard: DashboardData;
+  careerFollowUp: CareerFollowUp | null | "unavailable";
   recentTransactions: readonly RecentTransaction[] | null;
   dayline: TodayDayline;
   nextBestActions: NextBestAction[];
@@ -189,7 +219,9 @@ export function TodayDashboard({
 
       <NextBestActions actions={nextBestActions} />
 
-      <SituationStrip items={situationItems(dashboard)} />
+      <SituationStrip
+        items={situationItems(dashboard, careerFollowUp, today)}
+      />
 
       <div className="mt-8 grid gap-4 sm:mt-10 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.85fr)] xl:gap-6">
         <FinancialOverview
