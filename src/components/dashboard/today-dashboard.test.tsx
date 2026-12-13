@@ -1,7 +1,12 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getWisdomQuote } from "@/lib/gratitude/gratitude-reflections";
-import { TodayDashboard, type DashboardData } from "./today-dashboard";
+import { PrivacyProvider } from "@/components/privacy/privacy-provider";
+import {
+  TodayDashboard,
+  type DashboardData,
+  type CareerFollowUp,
+} from "./today-dashboard";
 
 vi.mock("@/lib/next-best-action/actions", () => ({
   chooseCareerFollowupAction: vi.fn(),
@@ -10,7 +15,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem("atlas:privacy-mode:career-test");
+  delete document.documentElement.dataset.atlasPrivacy;
+});
 
 const dashboard: DashboardData = {
   financial: {
@@ -42,32 +51,45 @@ const dashboard: DashboardData = {
   priorities: [],
 };
 
-function renderToday(overrides: Partial<DashboardData> = {}) {
+const followUp: CareerFollowUp = {
+  id: "example-1",
+  company_name: "Example Studio",
+  next_action: "Check on application",
+  next_action_at: "2026-09-30T23:30:00Z",
+};
+
+function renderToday(
+  overrides: Partial<DashboardData> = {},
+  careerFollowUp: CareerFollowUp | null | "unavailable" = null,
+) {
   return render(
-    <TodayDashboard
-      now={new Date("2026-10-01T15:30:00+08:00")}
-      dashboard={{ ...dashboard, ...overrides }}
-      recentTransactions={[]}
-      dayline={{
-        items: [
-          {
-            id: "t1",
-            kind: "task",
-            position: "NOW",
-            title: "Finish the design pass",
-            reason: "Due today · High priority",
-            durationMinutes: 45,
-            href: "/tasks?highlight=t1",
-          },
-        ],
-        plannedMinutes: 45,
-        capacityMinutes: 180,
-        energyLevel: "medium",
-      }}
-      nextBestActions={[]}
-      signals={[]}
-      wisdomQuote={getWisdomQuote(0)}
-    />,
+    <PrivacyProvider userId="career-test">
+      <TodayDashboard
+        now={new Date("2026-10-01T15:30:00+08:00")}
+        dashboard={{ ...dashboard, ...overrides }}
+        careerFollowUp={careerFollowUp}
+        recentTransactions={[]}
+        dayline={{
+          items: [
+            {
+              id: "t1",
+              kind: "task",
+              position: "NOW",
+              title: "Finish the design pass",
+              reason: "Due today · High priority",
+              durationMinutes: 45,
+              href: "/tasks?highlight=t1",
+            },
+          ],
+          plannedMinutes: 45,
+          capacityMinutes: 180,
+          energyLevel: "medium",
+        }}
+        nextBestActions={[]}
+        signals={[]}
+        wisdomQuote={getWisdomQuote(0)}
+      />
+    </PrivacyProvider>,
   );
 }
 
@@ -149,8 +171,64 @@ describe("TodayDashboard", () => {
     const career = within(screen.getByRole("link", { name: /^Career/ }));
     expect(career.getByText("No overdue follow-ups")).toBeInTheDocument();
     expect(career.getAllByText("0")).toHaveLength(3);
+    expect(career.getByText("None scheduled")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Goals/ })).toHaveTextContent(
       "Define an outcome",
     );
+  });
+  it("shows the company, action and Manila due date and opens the application", () => {
+    renderToday({}, followUp);
+
+    const link = screen.getByRole("link", { name: /^Career/ });
+    const career = within(link);
+    expect(link).toHaveAttribute(
+      "href",
+      "/career?highlight=example-1#application-example-1",
+    );
+    expect(career.getByText("Next follow-up")).toBeInTheDocument();
+    expect(career.getByText("Example Studio")).toBeInTheDocument();
+    expect(career.getByText("Check on application")).toBeInTheDocument();
+    expect(career.getByText("Due today")).toHaveAttribute(
+      "datetime",
+      followUp.next_action_at,
+    );
+  });
+
+  it("shows a calendar due date when the follow-up is not today", () => {
+    renderToday(
+      {},
+      {
+        ...followUp,
+        next_action: null,
+        next_action_at: "2026-10-02T01:30:00Z",
+      },
+    );
+    expect(screen.getByText("Due Oct 2, 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Check on application")).not.toBeInTheDocument();
+  });
+
+  it("does not present a failed follow-up read as an empty schedule", () => {
+    renderToday({}, "unavailable");
+
+    const link = screen.getByRole("link", { name: /^Career/ });
+    expect(link).toHaveAttribute("href", "/career");
+    expect(
+      within(link).getByText("Couldn’t load follow-up"),
+    ).toBeInTheDocument();
+    expect(within(link).queryByText("None scheduled")).not.toBeInTheDocument();
+  });
+
+  it("hides employer, action and date in privacy mode", async () => {
+    localStorage.setItem("atlas:privacy-mode:career-test", "hidden");
+    renderToday({}, followUp);
+
+    const career = within(
+      await screen.findByRole("link", {
+        name: /^Career.*Hidden sensitive value/,
+      }),
+    );
+    expect(career.queryByText("Example Studio")).not.toBeInTheDocument();
+    expect(career.queryByText("Check on application")).not.toBeInTheDocument();
+    expect(career.queryByText("Due today")).not.toBeInTheDocument();
   });
 });

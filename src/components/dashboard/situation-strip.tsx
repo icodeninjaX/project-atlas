@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { SensitiveValue } from "@/components/privacy/privacy-provider";
 import { cn } from "@/lib/utils";
 import styles from "./today.module.css";
 
@@ -11,6 +12,15 @@ export type SituationItem = {
   detail: string | readonly { label: string; value: number }[];
   href: Route;
   spanRows?: boolean;
+  nextAction?:
+    | {
+        company: string;
+        action: string | null;
+        dueLabel: string;
+        dueAt: string;
+      }
+    | "none"
+    | "unavailable";
   urgent?: boolean;
   /**
    * A small progress ring (0–1) in the corner. It is decoration: the value
@@ -144,6 +154,37 @@ export function SituationStrip({ items }: { items: SituationItem[] }) {
                   ))}
                 </dl>
               )}
+              {item.nextAction ? (
+                <div className="border-border/70 mt-3 grid min-w-0 gap-1 border-t pt-2.5 text-xs leading-4">
+                  <p className="text-muted-foreground font-medium">
+                    Next follow-up
+                  </p>
+                  {typeof item.nextAction === "string" ? (
+                    <p className="text-muted-foreground">
+                      {item.nextAction === "none"
+                        ? "None scheduled"
+                        : "Couldn’t load follow-up"}
+                    </p>
+                  ) : (
+                    <SensitiveValue className="block min-w-0">
+                      <span className="text-foreground line-clamp-2 block font-semibold [overflow-wrap:anywhere]">
+                        {item.nextAction.company}
+                      </span>
+                      {item.nextAction.action ? (
+                        <span className="text-muted-foreground block truncate">
+                          {item.nextAction.action}
+                        </span>
+                      ) : null}
+                      <time
+                        dateTime={item.nextAction.dueAt}
+                        className="text-muted-foreground block"
+                      >
+                        {item.nextAction.dueLabel}
+                      </time>
+                    </SensitiveValue>
+                  )}
+                </div>
+              ) : null}
             </Link>
           );
         })}
