@@ -1,10 +1,20 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, CircleCheck, Clock3, Hourglass, X, Zap } from "lucide-react";
+import {
+  CalendarDays,
+  CircleCheck,
+  Clock3,
+  Flag,
+  Hourglass,
+  ListChecks,
+  X,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { manilaDateLabel } from "@/lib/dates/dates";
-import { getTaskPriorityBadgeClass } from "@/lib/tasks/priority";
+import { getTaskPriorityTone } from "@/lib/tasks/priority";
 import {
   daysOverdue,
   formatTaskMinutes,
@@ -15,6 +25,32 @@ import { cn } from "@/lib/utils";
 
 function timestamp(value: string) {
   return `${manilaDateLabel(value)} · ${manilaTimeLabel(value)}`;
+}
+
+function TimelineEntry({
+  icon: Icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  tone: string;
+}) {
+  return (
+    <div className="relative pb-5 pl-12 last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-10 [&:not(:last-child)]:before:bottom-0 [&:not(:last-child)]:before:left-4 [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-border">
+      <dt className="text-muted-foreground text-xs font-medium">
+        <span className={cn("ring-card absolute top-1 left-0 grid size-8 place-items-center rounded-full ring-4", tone)}>
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm leading-5 font-semibold tabular-nums">
+        {value}
+      </dd>
+    </div>
+  );
 }
 
 export function TaskDetailDialog({
@@ -42,65 +78,110 @@ export function TaskDetailDialog({
         {task.title}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" />
-        <Dialog.Content className="border-border bg-card text-card-foreground fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col overflow-hidden rounded-t-2xl border shadow-2xl outline-none sm:top-1/2 sm:right-auto sm:bottom-auto sm:left-1/2 sm:w-[min(92vw,560px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
-          <div className="border-border flex shrink-0 items-center justify-between border-b px-5 py-2">
-            <span className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+        <Dialog.Overlay className="motion-safe:animate-analyst-fade fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+        <Dialog.Content className="bg-card text-card-foreground motion-safe:animate-analyst-fade fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl border shadow-2xl outline-none sm:top-1/2 sm:right-auto sm:bottom-auto sm:left-1/2 sm:max-h-[85dvh] sm:w-[min(92vw,560px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 h-44 bg-linear-to-br to-transparent",
+              completed ? "from-positive/10" : "from-primary/10",
+            )}
+          />
+          <div className="relative flex shrink-0 items-center justify-between px-5 pt-3 sm:px-7 sm:pt-5">
+            <div className={cn(
+              "flex items-center gap-2 text-[0.6875rem] font-bold tracking-[0.14em] uppercase",
+              completed ? "text-positive" : "text-primary",
+            )}>
+              <ListChecks className="size-4" aria-hidden="true" />
               Task overview
-            </span>
+            </div>
             <Dialog.Close asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="Close task overview">
-                <X className="size-4" aria-hidden="true" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Close task overview"
+                className="text-muted-foreground -mr-2 size-11 rounded-full"
+              >
+                <X className="size-5" aria-hidden="true" />
               </Button>
             </Dialog.Close>
           </div>
-          <div tabIndex={0} className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold capitalize">
-                <span className={completed ? "text-positive" : "text-primary"}>
-                  {task.status.replaceAll("_", " ")}
-                </span>
-                <span className={cn("rounded-full border px-2 py-0.5", getTaskPriorityBadgeClass(task.priority))}>
-                  {task.priority} priority
-                </span>
-                {late > 0 && (
-                  <span className="text-destructive normal-case">
-                    {late} {late === 1 ? "day" : "days"} overdue
-                  </span>
+          <div
+            tabIndex={0}
+            className="relative overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:pb-7"
+          >
+            <Dialog.Title className="text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance [overflow-wrap:anywhere] sm:text-3xl">
+              {task.title}
+            </Dialog.Title>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold capitalize">
+              <span className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1",
+                completed ? "bg-positive/10 text-positive" : "bg-primary/10 text-primary",
+              )}>
+                {completed ? (
+                  <CircleCheck className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                 )}
-              </div>
-              <Dialog.Title className="text-xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
-                {task.title}
-              </Dialog.Title>
-              <Dialog.Description className="text-muted-foreground text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {task.description?.trim() ? task.description : "No description added."}
-              </Dialog.Description>
+                {task.status.replaceAll("_", " ")}
+              </span>
+              <span className={cn("inline-flex items-center gap-1.5", getTaskPriorityTone(task.priority).text)}>
+                <Flag className="size-3.5" aria-hidden="true" />
+                {task.priority} priority
+              </span>
+              {late > 0 && (
+                <span className="text-destructive normal-case">
+                  {late} {late === 1 ? "day" : "days"} overdue
+                </span>
+              )}
             </div>
-            <dl className="border-border bg-muted/30 grid grid-cols-2 gap-4 rounded-xl border p-4 text-sm font-medium [&_dt]:mb-1 [&_dt]:flex [&_dt]:items-center [&_dt]:gap-1.5 [&_dt]:text-xs [&_dt]:text-muted-foreground [&_svg]:size-3.5">
-              <div className="col-span-2">
-                <dt><CalendarDays aria-hidden="true" /> Schedule</dt>
-                <dd>{scheduledLabel ?? "Unscheduled"}</dd>
-              </div>
+            <Dialog.Description className="text-muted-foreground mt-5 text-[0.9375rem] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {task.description?.trim() ? task.description : "No description added."}
+            </Dialog.Description>
+            <dl className="mt-6 border-t pt-6">
+              <TimelineEntry
+                icon={CalendarDays}
+                label="Schedule"
+                value={scheduledLabel ?? "Unscheduled"}
+                tone={late > 0 ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}
+              />
               {task.due_at && (
-                <div className="col-span-2">
-                  <dt><Clock3 aria-hidden="true" /> Deadline</dt>
-                  <dd>{timestamp(task.due_at)}</dd>
-                </div>
+                <TimelineEntry
+                  icon={Clock3}
+                  label="Deadline"
+                  value={timestamp(task.due_at)}
+                  tone="bg-muted text-muted-foreground"
+                />
               )}
-              <div>
-                <dt><Hourglass aria-hidden="true" /> Estimate</dt>
-                <dd>{task.estimated_minutes ? formatTaskMinutes(task.estimated_minutes) : "Not set"}</dd>
-              </div>
-              <div>
-                <dt><Zap aria-hidden="true" /> Energy</dt>
-                <dd className="capitalize">{task.energy_required}</dd>
-              </div>
               {completed && task.completed_at && (
-                <div className="border-border text-positive col-span-2 border-t pt-3">
-                  <dt><CircleCheck aria-hidden="true" /> Completed</dt>
-                  <dd>{timestamp(task.completed_at)}</dd>
-                </div>
+                <TimelineEntry
+                  icon={CircleCheck}
+                  label="Completed"
+                  value={timestamp(task.completed_at)}
+                  tone="bg-positive/10 text-positive"
+                />
               )}
+            </dl>
+            <dl className="bg-muted/50 mt-6 grid grid-cols-2 divide-x rounded-2xl py-4 text-xs font-medium">
+              <div className="px-4 sm:px-5">
+                <dt className="text-muted-foreground flex items-center gap-1.5">
+                  <Hourglass className="text-primary size-3.5" aria-hidden="true" />
+                  Estimate
+                </dt>
+                <dd className="mt-1.5 font-mono text-base font-semibold tracking-tight sm:text-lg">
+                  {task.estimated_minutes ? formatTaskMinutes(task.estimated_minutes) : "Not set"}
+                </dd>
+              </div>
+              <div className="px-4 sm:px-5">
+                <dt className="text-muted-foreground flex items-center gap-1.5">
+                  <Zap className="text-primary size-3.5" aria-hidden="true" />
+                  Energy
+                </dt>
+                <dd className="mt-1.5 text-base font-semibold tracking-tight capitalize sm:text-lg">
+                  {task.energy_required}
+                </dd>
+              </div>
             </dl>
           </div>
         </Dialog.Content>
