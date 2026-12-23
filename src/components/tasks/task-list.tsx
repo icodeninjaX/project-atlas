@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { TaskActionsMenu } from "@/components/tasks/task-actions-menu";
+import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
 import { TaskStatusForm } from "@/components/tasks/task-status-form";
 import { formatCalendarDate } from "@/lib/dates/dates";
 import { getTaskPriorityTone } from "@/lib/tasks/priority";
@@ -159,14 +160,11 @@ function TaskRow({
           className="shrink-0"
         />
         <div className="min-w-0 flex-1 pt-2.5 pb-2.5 sm:pt-2">
-          <p
-            className={cn(
-              "text-[0.9375rem] leading-6 font-semibold tracking-[-0.01em] break-words",
-              completed && "text-muted-foreground line-through",
-            )}
-          >
-            {task.title}
-          </p>
+          <TaskDetailDialog
+            task={task}
+            today={today}
+            scheduledLabel={scheduledLabel}
+          />
           {task.description ? (
             <p className="text-muted-foreground mt-0.5 line-clamp-2 text-[0.8125rem] leading-5 break-words">
               {task.description}
