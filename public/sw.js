@@ -198,32 +198,49 @@ async function cachePage(request, response) {
     return;
   const url = new URL(request.url);
   if (new URL(response.url).pathname !== url.pathname) return;
+  const copy = response.clone();
   const cacheName = await pageCacheName(url);
   if (!cacheName) return;
   const cache = await caches.open(cacheName);
-  await cache.put(normalizedPageKey(request), response.clone());
+  await cache.put(normalizedPageKey(request), copy);
 }
 
-async function networkFirstPage(request) {
-  const key = normalizedPageKey(request);
-  const cacheName = await pageCacheName(new URL(request.url));
-  const cache = cacheName ? await caches.open(cacheName) : null;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const response = await fetch(request, { signal: controller.signal });
-    clearTimeout(timeout);
-    await cachePage(request, response);
-    return response;
-  } catch {
-    clearTimeout(timeout);
-    const cached = await cache?.match(key, { ignoreVary: true });
-    if (cached) return cached;
-    if (request.mode === "navigate") {
-      return (await caches.match("/offline.html")) || Response.error();
+async function networkFirstPage(request, event) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    let response;
+    try {
+      response = await fetch(request, { signal: controller.signal });
+    } catch {
+      if (controller.signal.aborted && !request.signal.aborted && !attempt)
+        continue;
+      break;
+    } finally {
+      clearTimeout(timeout);
     }
-    return new Response("Offline", { status: 503, statusText: "Offline" });
+
+    // A slow or failed cache write must never hide a live response.
+    event.waitUntil(cachePage(request, response).catch(() => undefined));
+    return response;
   }
+
+  try {
+    const cacheName = await pageCacheName(new URL(request.url));
+    if (cacheName) {
+      const cache = await caches.open(cacheName);
+      const cached = await cache.match(normalizedPageKey(request), {
+        ignoreVary: true,
+      });
+      if (cached) return cached;
+    }
+  } catch {
+    // Storage may be unavailable even when the worker is active.
+  }
+  if (request.mode === "navigate") {
+    return (await caches.match("/offline.html")) || Response.error();
+  }
+  return new Response("Offline", { status: 503, statusText: "Offline" });
 }
 
 async function cacheFirstAsset(request) {
@@ -307,7 +324,7 @@ self.addEventListener("fetch", (event) => {
     request.headers.get("RSC") === "1" ||
     url.searchParams.has("_rsc")
   ) {
-    event.respondWith(networkFirstPage(request));
+    event.respondWith(networkFirstPage(request, event));
   }
 });
 
