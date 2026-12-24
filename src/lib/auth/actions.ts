@@ -38,30 +38,62 @@ export async function signInAction(
     };
   }
 
-  const supabase = await createClient();
+  // Bound the entire auth exchange, including any SDK retries.
+  const deadline = AbortSignal.timeout(15000);
+  const supabase = await createClient({
+    fetch: (input, init) =>
+      fetch(input, {
+        ...init,
+        signal: init?.signal
+          ? AbortSignal.any([deadline, init.signal])
+          : deadline,
+      }),
+  });
   if (!supabase) return { ...configurationError, email };
 
-  const { error } = await supabase.auth.signInWithPassword(values.data);
-  if (error) {
-    return {
-      success: false,
-      message: "Email or password is incorrect.",
-      email,
-    };
+  const unavailable = {
+    success: false,
+    email,
+    message: "Could not reach the sign-in service. Please try again shortly.",
+  };
+  try {
+    const { error } = await supabase.auth.signInWithPassword(values.data);
+    if (error) {
+      if (error.status === 429) {
+        return {
+          ...unavailable,
+          message: "Too many attempts. Please wait before trying again.",
+        };
+      }
+      if (error.code === "email_not_confirmed") {
+        return { ...unavailable, message: "Please confirm your email first." };
+      }
+      if (error.code !== "invalid_credentials") return unavailable;
+      return {
+        success: false,
+        message: "Email or password is incorrect.",
+        email,
+      };
+    }
+  } catch {
+    return unavailable;
   }
 
   const requestedDestination = String(formData.get("next") ?? "");
-  const { data: preferences } = requestedDestination
-    ? { data: null }
-    : await supabase
+  let home = "/dashboard";
+  if (!requestedDestination) {
+    try {
+      const { data } = await supabase
         .from("user_preferences")
         .select("home_route")
+        .abortSignal(AbortSignal.timeout(2500))
         .maybeSingle();
-  const destination = safeRedirectPath(
-    requestedDestination,
-    preferences?.home_route ?? "/dashboard",
-  );
-  redirect(destination as Route);
+      home = safeRedirectPath(data?.home_route, home);
+    } catch {
+      // A missing preference must not block an authenticated session.
+    }
+  }
+  redirect(safeRedirectPath(requestedDestination, home) as Route);
 }
 
 export async function signUpAction(
