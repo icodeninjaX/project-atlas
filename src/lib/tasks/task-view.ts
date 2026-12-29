@@ -148,9 +148,27 @@ function groupByDay<T>(
   return groups;
 }
 
+const TODAY_SECTIONS = [
+  { id: "morning", label: "Morning" },
+  { id: "afternoon", label: "Afternoon" },
+  { id: "evening", label: "Evening" },
+  { id: "anytime", label: "Anytime" },
+] as const;
+
+type TodaySection = (typeof TODAY_SECTIONS)[number]["id"];
+
+/** Scheduled times are Manila wall-clock values, not UTC timestamps. */
+function todaySection(scheduledTime: string | null): TodaySection {
+  const time = taskTimeInputValue(scheduledTime);
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return "anytime";
+  if (time < "12:00") return "morning";
+  if (time < "18:00") return "afternoon";
+  return "evening";
+}
+
 /**
- * Splits a view's tasks into the sections the list shows: Today by
- * scheduled and anytime, Overdue and Upcoming by their day, Completed by the
+ * Splits a view's tasks into the sections the list shows: Today by time of
+ * day (plus Anytime), Overdue and Upcoming by their day, Completed by the
  * day each was finished, and the Inbox as one list.
  */
 export function groupTasksForView<
@@ -163,25 +181,24 @@ export function groupTasksForView<
 
   switch (view) {
     case "today": {
-      const scheduled = tasks.filter((task) => task.scheduled_time);
-      const anytime = tasks.filter((task) => !task.scheduled_time);
-      const groups: TaskGroup<T>[] = [
-        {
-          id: "scheduled",
-          label: "Scheduled",
+      const buckets: Record<TodaySection, T[]> = {
+        morning: [],
+        afternoon: [],
+        evening: [],
+        anytime: [],
+      };
+      for (const task of tasks) {
+        buckets[todaySection(task.scheduled_time)].push(task);
+      }
+      return TODAY_SECTIONS.filter(({ id }) => buckets[id].length > 0).map(
+        ({ id, label }) => ({
+          id,
+          label,
           detail: null,
           dayInHeading: true,
-          tasks: scheduled,
-        },
-        {
-          id: "anytime",
-          label: "Anytime",
-          detail: null,
-          dayInHeading: true,
-          tasks: anytime,
-        },
-      ];
-      return groups.filter((group) => group.tasks.length > 0);
+          tasks: buckets[id],
+        }),
+      );
     }
     case "overdue":
     case "upcoming":

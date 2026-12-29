@@ -38,7 +38,7 @@ function rowFor(title: string) {
 }
 
 describe("TaskList", () => {
-  it("shows Today as scheduled and anytime sections with times only", () => {
+  it("shows Today as daypart and anytime sections with times only", () => {
     const tasks = [
       task(1, {
         title: "Send budget draft",
@@ -48,6 +48,13 @@ describe("TaskList", () => {
         energy_required: "high",
       }),
       task(2, { title: "Plan groceries" }),
+      task(8, {
+        title: "Review notes",
+        scheduled_time: "11:00:00",
+        estimated_minutes: 15,
+      }),
+      task(9, { title: "Send application", scheduled_time: "12:00:00" }),
+      task(10, { title: "Read a book", scheduled_time: "18:00:00" }),
     ];
     render(
       <TaskList
@@ -57,9 +64,16 @@ describe("TaskList", () => {
       />,
     );
 
-    expect(screen.getByRole("region", { name: "Scheduled" })).toHaveTextContent(
-      "1 task · 45 min",
+    const morning = screen.getByRole("region", { name: "Morning" });
+    expect(morning).toHaveTextContent("2 tasks · 1 h");
+    expect(within(morning).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Afternoon" })).toHaveTextContent(
+      "Send application",
     );
+    expect(screen.getByRole("region", { name: "Evening" })).toHaveTextContent(
+      "Read a book",
+    );
+    expect(screen.getAllByRole("heading", { name: "Morning" })).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Anytime" })).toBeVisible();
 
     const budget = rowFor("Send budget draft");
