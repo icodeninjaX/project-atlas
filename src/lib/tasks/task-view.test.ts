@@ -73,23 +73,51 @@ describe("task dates and times", () => {
 });
 
 describe("groupTasksForView", () => {
-  it("splits Today into scheduled and anytime tasks", () => {
-    const groups = groupTasksForView(
-      "today",
-      [
-        task({ id: "a", scheduled_time: "09:30:00" }),
-        task({ id: "b" }),
-        task({ id: "c", scheduled_time: "13:00:00" }),
-      ],
-      today,
-    );
+  it("groups Today by Manila wall-clock times, keeping each task once", () => {
+    const tasks = [
+      task({ id: "midnight", scheduled_time: "00:00:00" }),
+      task({ id: "morning", scheduled_time: "09:30:00" }),
+      task({ id: "before-noon", scheduled_time: "11:59:59" }),
+      task({ id: "noon", scheduled_time: "12:00" }),
+      task({ id: "before-evening", scheduled_time: "17:59:59" }),
+      task({ id: "evening", scheduled_time: "18:00:00" }),
+      task({ id: "late", scheduled_time: "23:59:59" }),
+      task({ id: "anytime" }),
+      task({ id: "invalid", scheduled_time: "25:00" }),
+    ];
+    const groups = groupTasksForView("today", tasks, today);
 
-    expect(groups.map((group) => group.label)).toEqual([
-      "Scheduled",
-      "Anytime",
+    expect(
+      groups.map(({ id, label, tasks }) => [
+        id,
+        label,
+        tasks.map((item) => item.id),
+      ]),
+    ).toEqual([
+      ["morning", "Morning", ["midnight", "morning", "before-noon"]],
+      ["afternoon", "Afternoon", ["noon", "before-evening"]],
+      ["evening", "Evening", ["evening", "late"]],
+      ["anytime", "Anytime", ["anytime", "invalid"]],
     ]);
-    expect(groups[0]!.tasks.map((item) => item.id)).toEqual(["a", "c"]);
-    expect(groups[1]!.tasks.map((item) => item.id)).toEqual(["b"]);
+    expect(groups.flatMap((group) => group.tasks)).toEqual(tasks);
+    expect(groups.every((group) => group.dayInHeading)).toBe(true);
+  });
+
+  it("preserves view ordering within populated groups and skips empty groups", () => {
+    const tasks = [
+      task({ id: "late", scheduled_time: "21:00" }),
+      task({ id: "early", scheduled_time: "08:00" }),
+      task({ id: "second", scheduled_time: "08:00" }),
+    ];
+    expect(
+      groupTasksForView("today", tasks, today).map(({ id, tasks }) => [
+        id,
+        tasks.map((item) => item.id),
+      ]),
+    ).toEqual([
+      ["morning", ["early", "second"]],
+      ["evening", ["late"]],
+    ]);
   });
 
   it("drops an empty Today section", () => {
